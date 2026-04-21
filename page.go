@@ -2,6 +2,8 @@
 package pdftext
 
 import (
+	"fmt"
+
 	"pdftext/internal/analyze"
 	"pdftext/internal/cs"
 	"pdftext/internal/font"
@@ -74,6 +76,11 @@ func (p *Page) Blocks() []Block {
 			segs[j] = analyze.Segment{Kind: analyze.SegmentKind(s.Kind), Points: pts}
 		}
 		aPaths[i] = analyze.Path{Segments: segs, Stroked: pa.Stroked, Filled: pa.Filled}
+	}
+	if w := p.doc.opts.analyzerDiagnostics; w != nil {
+		fmt.Fprintf(w, "=== page %d ===\n", p.number)
+		fmt.Fprint(w, analyze.ClumpSummary(aChars, aPaths))
+		fmt.Fprint(w, analyze.DetectTableGroupsSummary(aChars))
 	}
 	aBlocks := analyze.Analyze(aChars, aPaths)
 	p.blocks = make([]Block, len(aBlocks))

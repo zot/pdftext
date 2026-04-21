@@ -1,5 +1,5 @@
 # Analyzer
-**Requirements:** R22, R23, R24, R25, R76, R77, R78, R79, R80, R81, R82, R83, R84, R97, R98, R111, R112, R113, R114, R115, R116, R117, R118, R123, R124, R125, R132, R133
+**Requirements:** R22, R23, R24, R25, R76, R77, R78, R79, R80, R81, R82, R83, R84, R97, R98, R111, R112, R113, R114, R115, R116, R117, R118, R123, R124, R125, R132, R133, R135, R136
 
 Orchestrates layout analysis from chars and paths to typed blocks. Owns the grid substrate, clump finding, and the block invariants.
 

@@ -120,6 +120,13 @@ type Option func(*options)
 // WithoutAnalyzer skips layout analysis.
 // Blocks() returns nil; Chars() and Paths() still populate.
 func WithoutAnalyzer() Option
+
+// WithAnalyzerDiagnostics routes per-page clump and table-group
+// summaries from the layout analyzer to w. Off by default.
+// Intended for downstream callers (e.g. ark) to investigate
+// table-detection misclassifications without rebuilding the
+// library.
+func WithAnalyzerDiagnostics(w io.Writer) Option
 ```
 
 ## Unicode Normalization

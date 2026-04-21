@@ -73,7 +73,14 @@ First recognizer to fire with high confidence wins. Order:
    consumed by a detected grid are removed from the clump
    pipeline so they don't double-emit.
 2. **Borderless table.** Rows share ≥ 2 aligned column starts,
-   tolerance proportional to `colWidth`.
+   tolerance proportional to `colWidth`. Prose paragraphs whose
+   line-wrapping coincidentally aligns word breaks across a few
+   rows can produce the same geometric pattern; the recognizer
+   rejects these by requiring (a) the inter-column gutter be at
+   least roughly twice a typical glyph advance and (b) no
+   other clump to sit inside the candidate column layout at the
+   same rows — real table rows don't have foreign content poking
+   into their cells.
 3. **Rotated label.** A rotated clump of **one or two lines**
    adjacent to an axis-aligned clump. The rotation is a
    typesetter's grouping gesture; the rotated clump labels the

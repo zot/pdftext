@@ -19,13 +19,22 @@ var ErrEncrypted = parser.ErrEncrypted
 type Option func(*options)
 
 type options struct {
-	withoutAnalyzer bool
+	withoutAnalyzer     bool
+	analyzerDiagnostics io.Writer
 }
 
 // WithoutAnalyzer skips layout analysis. Page.Blocks returns nil while
 // Page.Chars and Page.Paths remain populated.
 func WithoutAnalyzer() Option {
 	return func(o *options) { o.withoutAnalyzer = true }
+}
+
+// WithAnalyzerDiagnostics routes per-page clump and table-group
+// summaries from the layout analyzer to w. Off by default. Intended
+// for investigating misclassifications from downstream callers (e.g.
+// ark's PDF chunker); never affects the returned Block structure.
+func WithAnalyzerDiagnostics(w io.Writer) Option {
+	return func(o *options) { o.analyzerDiagnostics = w }
 }
 
 // Doc represents a parsed PDF document.

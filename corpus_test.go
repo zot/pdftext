@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"pdftext"
+	"pdftext/internal/analyze"
 )
 
 // Test_OpenAndReadCoverLetter — end-to-end via Page.Chars on the
@@ -498,6 +499,107 @@ func Test_TablesFootnotes_SpanningTables(t *testing.T) {
 	}
 	if weaponsTablesHeading == nil {
 		t.Error("'Weapons Tables' heading should remain standalone (not merged into a table), but no heading found")
+	}
+}
+
+// Test_FalseTables_POST2DRAFT verifies that POST-2-DRAFT.pdf — a
+// blog-post PDF with inline italic runs and no actual tables — does
+// not produce any Table blocks. Inline font switches (italic
+// "I, Robot" / "Foundation", monospace tool names) create X-gaps
+// in the content stream that the borderless-table detector used
+// to mistake for column boundaries.
+func Test_FalseTables_POST2DRAFT(t *testing.T) {
+	path := "testdata/false-tables/POST-2-DRAFT.pdf"
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Skipf("fixture missing: %v", err)
+	}
+	doc, err := pdftext.Open(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer doc.Close()
+
+	var tableSamples []string
+	for page := range doc.Pages() {
+		for _, b := range page.Blocks() {
+			if b.Kind == pdftext.Table {
+				snippet := b.Text
+				if len(snippet) > 80 {
+					snippet = snippet[:80] + "…"
+				}
+				tableSamples = append(tableSamples,
+					"page "+itoa(page.Number())+": "+snippet)
+			}
+		}
+	}
+	if len(tableSamples) != 0 {
+		t.Errorf("POST-2-DRAFT.pdf has no tables, but %d Table blocks were detected:",
+			len(tableSamples))
+		for _, s := range tableSamples {
+			t.Errorf("  %s", s)
+		}
+	}
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	neg := n < 0
+	if neg {
+		n = -n
+	}
+	var buf [20]byte
+	i := len(buf)
+	for n > 0 {
+		i--
+		buf[i] = byte('0' + n%10)
+		n /= 10
+	}
+	if neg {
+		i--
+		buf[i] = '-'
+	}
+	return string(buf[i:])
+}
+
+// Test_FalseTables_ClumpDump is a diagnostic helper, not a pass/fail
+// test. When -v is set, it prints the clumps the analyzer sees for
+// page 1 of POST-2-DRAFT.pdf so we can understand why false-positive
+// Table blocks appear. Gated behind -short=false so normal runs skip it.
+func Test_FalseTables_ClumpDump(t *testing.T) {
+	if testing.Short() {
+		t.Skip("diagnostic dump skipped under -short")
+	}
+	raw, err := os.ReadFile("testdata/false-tables/POST-2-DRAFT.pdf")
+	if err != nil {
+		t.Skipf("fixture missing: %v", err)
+	}
+	doc, err := pdftext.Open(bytes.NewReader(raw), int64(len(raw)))
+	if err != nil {
+		t.Fatalf("Open: %v", err)
+	}
+	defer doc.Close()
+	for page := range doc.Pages() {
+		n := page.Number()
+		if n != 1 && n != 5 && n != 7 {
+			continue
+		}
+		chars := page.Chars()
+		achars := make([]analyze.Character, len(chars))
+		for i, c := range chars {
+			achars[i] = analyze.Character{
+				Rune:        c.Rune,
+				BBox:        analyze.Rect{X: c.BBox.X, Y: c.BBox.Y, W: c.BBox.W, H: c.BBox.H},
+				FontSize:    c.FontSize,
+				Orientation: c.Orientation,
+				Origin:      analyze.Point{X: c.Origin.X, Y: c.Origin.Y},
+				Advance:     c.Advance,
+			}
+		}
+		t.Logf("page %d clumps:\n%s", n, analyze.ClumpSummary(achars, nil))
+		t.Logf("page %d groups:\n%s", n, analyze.DetectTableGroupsSummary(achars))
 	}
 }
 

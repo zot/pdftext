@@ -3,6 +3,7 @@ package analyze
 
 import (
 	"sort"
+	"strconv"
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
@@ -74,7 +75,7 @@ func Analyze(chars []Character, paths []Path) []Block {
 	// Y-values align form a table (e.g. side-by-side column strips
 	// with no X-overlap). These get merged into one analysis group
 	// so row-based detection sees all cells together.
-	tableGroups, remaining := detectCrossClumpTables(clumps, chars, rowHeight)
+	tableGroups, remaining := detectCrossClumpTables(clumps, chars, rowHeight, adv)
 
 	// Extend each table group to absorb any remaining clump whose
 	// bbox sits entirely within the group's Y-range. Captures short
@@ -662,9 +663,19 @@ func grid2Input(chars []Character) []Character { return chars }
 // Y-values align, indicating they're column-strips of a table.
 // Returns (table groups as slices of clump indices, remaining clump
 // indices that don't participate in a table).
-func detectCrossClumpTables(clumps []Clump, chars []Character, rowHeight float64) ([][]int, []int) {
+//
+// medianAdv is the page's median glyph advance — used to reject pairs
+// whose gutter is no wider than a typical inter-word gap. Prose with
+// coincidentally aligned word breaks across a few lines produces
+// X-disjoint clumps that otherwise satisfy the row-alignment criteria;
+// a gutter narrower than ~2 glyph advances is a giveaway that the
+// "column boundary" is really just line-wrapping happening to split
+// at the same X position each time (see testdata/false-tables).
+func detectCrossClumpTables(clumps []Clump, chars []Character, rowHeight, medianAdv float64) ([][]int, []int) {
 	const minAligned = 3
 	const ratioThreshold = 0.7
+	const gutterAdvances = 2.0
+	gutterMin := gutterAdvances * medianAdv
 	n := len(clumps)
 	if n < 2 {
 		remaining := make([]int, n)
@@ -716,6 +727,17 @@ func detectCrossClumpTables(clumps []Clump, chars []Character, rowHeight float64
 			if float64(aligned)/float64(long) < ratioThreshold {
 				continue
 			}
+			// Gutter width: a real column separation is substantially
+			// wider than a normal inter-word gap. Prose paragraphs
+			// whose line-wrapping coincidentally aligns word breaks
+			// across rows produce narrow gutters — reject those.
+			gap := bj.X - (bi.X + bi.W)
+			if bj.X+bj.W < bi.X {
+				gap = bi.X - (bj.X + bj.W)
+			}
+			if gap < gutterMin {
+				continue
+			}
 			union(i, j)
 		}
 	}
@@ -726,13 +748,109 @@ func detectCrossClumpTables(clumps []Clump, chars []Character, rowHeight float64
 	var tableGroups [][]int
 	var remaining []int
 	for _, g := range byRoot {
-		if len(g) >= 2 {
-			tableGroups = append(tableGroups, g)
-		} else {
+		if len(g) < 2 {
 			remaining = append(remaining, g[0])
+			continue
 		}
+		// Interleaved-clump filter: if there are clumps OUTSIDE the
+		// group whose chars lie inside the group's X range AND at
+		// the same Y as the group's aligned rows, this "table"
+		// is really the remnants of a paragraph whose line-wrap
+		// happened to align across rows, with the missing words
+		// sitting in separate clumps that the gutter filter
+		// rejected from joining. Real tables don't have foreign
+		// clumps poking into their column layout at their own rows.
+		if groupHasInterleavedClumps(g, clumps, chars, rowHeight) {
+			remaining = append(remaining, g...)
+			continue
+		}
+		tableGroups = append(tableGroups, g)
 	}
 	return tableGroups, remaining
+}
+
+// groupHasInterleavedClumps reports whether any clump not in the
+// group has chars inside the group's X-range at one of the group's
+// aligned Y-rows. Such clumps are strong evidence that the candidate
+// "table" is really a fragmented prose paragraph.
+func groupHasInterleavedClumps(group []int, clumps []Clump, chars []Character, rowHeight float64) bool {
+	inGroup := make(map[int]bool, len(group))
+	for _, ci := range group {
+		inGroup[ci] = true
+	}
+	// Compute group's X-range and set of aligned row Y values.
+	var minX, maxX float64 = 1e18, -1e18
+	rowSet := map[int]struct{}{}
+	for _, ci := range group {
+		cl := clumps[ci]
+		if cl.BBox.X < minX {
+			minX = cl.BBox.X
+		}
+		if r := cl.BBox.X + cl.BBox.W; r > maxX {
+			maxX = r
+		}
+		for _, idx := range cl.CharIdx {
+			rowSet[int(chars[idx].Origin.Y/rowHeight)] = struct{}{}
+		}
+	}
+	for ci, cl := range clumps {
+		if inGroup[ci] {
+			continue
+		}
+		for _, idx := range cl.CharIdx {
+			c := chars[idx]
+			if _, ok := rowSet[int(c.Origin.Y/rowHeight)]; !ok {
+				continue
+			}
+			if c.BBox.X >= minX && c.BBox.X+c.BBox.W <= maxX {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// groupRowFills returns the per-row fill fraction (content / span)
+// across the combined chars of a candidate table group. Diagnostic
+// use only.
+func groupRowFills(group []int, clumps []Clump, chars []Character, rowHeight float64) []float64 {
+	var idxs []int
+	for _, ci := range group {
+		idxs = append(idxs, clumps[ci].CharIdx...)
+	}
+	if len(idxs) < 2 {
+		return nil
+	}
+	byRow := map[int][]int{}
+	for _, i := range idxs {
+		key := int(chars[i].Origin.Y / rowHeight)
+		byRow[key] = append(byRow[key], i)
+	}
+	fills := make([]float64, 0, len(byRow))
+	for _, rowIdxs := range byRow {
+		if len(rowIdxs) < 2 {
+			continue
+		}
+		minX := chars[rowIdxs[0]].BBox.X
+		maxX := chars[rowIdxs[0]].BBox.X + chars[rowIdxs[0]].BBox.W
+		content := 0.0
+		for _, i := range rowIdxs {
+			c := chars[i]
+			if c.BBox.X < minX {
+				minX = c.BBox.X
+			}
+			if right := c.BBox.X + c.BBox.W; right > maxX {
+				maxX = right
+			}
+			content += c.Advance
+		}
+		span := maxX - minX
+		if span <= 0 {
+			continue
+		}
+		fills = append(fills, content/span)
+	}
+	return fills
 }
 
 // expandTableGroup adds remaining clumps that are cells of the
@@ -1949,6 +2067,167 @@ func medianOf(vals []float64) float64 {
 	}
 	sort.Float64s(vals)
 	return vals[len(vals)/2]
+}
+
+// DetectTableGroupsSummary returns a diagnostic dump of the table
+// groups detectCrossClumpTables identifies, including each group's
+// clumps, bbox, and per-row fill fractions. Used by tests to
+// investigate table-detection heuristics on real fixtures.
+func DetectTableGroupsSummary(chars []Character) string {
+	if len(chars) == 0 {
+		return "(no chars)\n"
+	}
+	fs := bodyFontSize(chars, 0.10)
+	adv := medianAdvance(chars)
+	rowH := fs / 3
+	if rowH == 0 {
+		rowH = 1
+	}
+	colW := adv / 2
+	if colW == 0 {
+		colW = 1
+	}
+	grid := NewGrid(chars, rowH, colW)
+	clumps := FindClumps(grid, chars)
+	clumps = MergeStacked(clumps, chars, rowH, colW)
+	groups, _ := detectCrossClumpTables(clumps, chars, rowH, adv)
+	var b []byte
+	b = append(b, []byte("detected groups: ")...)
+	b = strconv.AppendInt(b, int64(len(groups)), 10)
+	b = append(b, '\n')
+	for gi, g := range groups {
+		fills := groupRowFills(g, clumps, chars, rowH)
+		sort.Float64s(fills)
+		var median float64
+		if len(fills) > 0 {
+			median = fills[len(fills)/2]
+		}
+		b = append(b, []byte("  group ")...)
+		b = strconv.AppendInt(b, int64(gi), 10)
+		b = append(b, []byte(" median-fill=")...)
+		b = strconv.AppendFloat(b, median, 'f', 2, 64)
+		b = append(b, []byte(" fills=[")...)
+		for fi, f := range fills {
+			if fi > 0 {
+				b = append(b, ',')
+			}
+			b = strconv.AppendFloat(b, f, 'f', 2, 64)
+		}
+		b = append(b, []byte("]\n")...)
+		for _, idx := range g {
+			cl := clumps[idx]
+			sample := make([]byte, 0, 40)
+			ids := append([]int(nil), cl.CharIdx...)
+			sort.Slice(ids, func(a, c int) bool {
+				ca := chars[ids[a]]
+				cc := chars[ids[c]]
+				if ca.Origin.Y != cc.Origin.Y {
+					return ca.Origin.Y > cc.Origin.Y
+				}
+				return ca.Origin.X < cc.Origin.X
+			})
+			for _, cix := range ids {
+				if len(sample) > 40 {
+					sample = append(sample, []byte("…")...)
+					break
+				}
+				r := chars[cix].Rune
+				if r == 0 || r == NoRune {
+					continue
+				}
+				sample = append(sample, []byte(string(r))...)
+			}
+			b = append(b, []byte("    clump bbox=(")...)
+			b = strconv.AppendFloat(b, cl.BBox.X, 'f', 1, 64)
+			b = append(b, ',')
+			b = strconv.AppendFloat(b, cl.BBox.Y, 'f', 1, 64)
+			b = append(b, []byte(")+(")...)
+			b = strconv.AppendFloat(b, cl.BBox.W, 'f', 1, 64)
+			b = append(b, ',')
+			b = strconv.AppendFloat(b, cl.BBox.H, 'f', 1, 64)
+			b = append(b, []byte(") text=")...)
+			b = append(b, sample...)
+			b = append(b, '\n')
+		}
+	}
+	return string(b)
+}
+
+// ClumpSummary returns a diagnostic dump of the clumps the analyzer
+// would see for chars. Each clump is described by its bbox, char
+// count, and a short head-of-text sample in reading order. Used by
+// tests investigating clump/table misclassifications.
+func ClumpSummary(chars []Character, paths []Path) string {
+	if len(chars) == 0 {
+		return "(no chars)\n"
+	}
+	fs := bodyFontSize(chars, 0.10)
+	adv := medianAdvance(chars)
+	rowH := fs / 3
+	if rowH == 0 {
+		rowH = 1
+	}
+	colW := adv / 2
+	if colW == 0 {
+		colW = 1
+	}
+	grid := NewGrid(chars, rowH, colW)
+	clumps := FindClumps(grid, chars)
+	clumps = MergeStacked(clumps, chars, rowH, colW)
+	sort.Slice(clumps, func(i, j int) bool {
+		return clumps[i].BBox.Y > clumps[j].BBox.Y
+	})
+	var b []byte
+	b = append(b, []byte("fs=")...)
+	b = strconv.AppendFloat(b, fs, 'f', 2, 64)
+	b = append(b, []byte(" adv=")...)
+	b = strconv.AppendFloat(b, adv, 'f', 2, 64)
+	b = append(b, []byte(" rowH=")...)
+	b = strconv.AppendFloat(b, rowH, 'f', 2, 64)
+	b = append(b, []byte(" colW=")...)
+	b = strconv.AppendFloat(b, colW, 'f', 2, 64)
+	b = append(b, []byte(" clumps=")...)
+	b = strconv.AppendInt(b, int64(len(clumps)), 10)
+	b = append(b, '\n')
+	for i, cl := range clumps {
+		ids := append([]int(nil), cl.CharIdx...)
+		sort.Slice(ids, func(a, c int) bool {
+			ca := chars[ids[a]]
+			cc := chars[ids[c]]
+			if ca.Origin.Y != cc.Origin.Y {
+				return ca.Origin.Y > cc.Origin.Y
+			}
+			return ca.Origin.X < cc.Origin.X
+		})
+		sample := make([]byte, 0, 60)
+		for _, idx := range ids {
+			if len(sample) > 60 {
+				sample = append(sample, []byte("…")...)
+				break
+			}
+			r := chars[idx].Rune
+			if r == 0 || r == NoRune {
+				continue
+			}
+			sample = append(sample, []byte(string(r))...)
+		}
+		b = append(b, []byte("  #")...)
+		b = strconv.AppendInt(b, int64(i), 10)
+		b = append(b, []byte(" bbox=(")...)
+		b = strconv.AppendFloat(b, cl.BBox.X, 'f', 1, 64)
+		b = append(b, ',')
+		b = strconv.AppendFloat(b, cl.BBox.Y, 'f', 1, 64)
+		b = append(b, []byte(")+(")...)
+		b = strconv.AppendFloat(b, cl.BBox.W, 'f', 1, 64)
+		b = append(b, ',')
+		b = strconv.AppendFloat(b, cl.BBox.H, 'f', 1, 64)
+		b = append(b, []byte(") n=")...)
+		b = strconv.AppendInt(b, int64(len(cl.CharIdx)), 10)
+		b = append(b, []byte(" text=")...)
+		b = append(b, sample...)
+		b = append(b, '\n')
+	}
+	return string(b)
 }
 
 func absf(x float64) float64 {

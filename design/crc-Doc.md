@@ -1,5 +1,5 @@
 # Doc
-**Requirements:** R7, R8, R13, R14, R17, R26, R27, R28, R34, R35
+**Requirements:** R7, R8, R13, R14, R17, R26, R27, R28, R34, R35, R134
 
 Public handle for a parsed PDF document. Entry point to the library.
 
@@ -7,7 +7,7 @@ Public handle for a parsed PDF document. Entry point to the library.
 - Underlying `io.ReaderAt` and size
 - Parsed object model (via Parser)
 - Page-tree root (via PageTree)
-- Doc-wide options (e.g., WithoutAnalyzer)
+- Doc-wide options (e.g., WithoutAnalyzer, WithAnalyzerDiagnostics)
 
 ## Does
 - Implements `Open(r, size, opts...) (*Doc, error)`

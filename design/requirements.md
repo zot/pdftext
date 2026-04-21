@@ -44,6 +44,7 @@
 - **R31:** `(*Page).Chars() []Char` returns raw character placements for callers bypassing the analyzer.
 - **R32:** `(*Page).Paths() []Path` returns drawn paths for callers implementing custom rule detection.
 - **R33:** `WithoutAnalyzer() Option` causes `Blocks()` to return nil while `Chars()` and `Paths()` remain populated.
+- **R134:** `WithAnalyzerDiagnostics(io.Writer) Option` routes per-page clump and table-group summaries from the layout analyzer to the supplied writer; off by default, does not affect returned Block structure.
 - **R34:** `Open` returns a non-nil error for unrecoverable failures (unreadable source, encrypted PDF, structural failure beyond Tier 2).
 - **R35:** Partial parse errors do not fail `Open`; affected pages emit `Salvage` blocks with `Confidence < 1.0`.
 
@@ -133,6 +134,8 @@
 
 - **R85:** The ruled-table recognizer matches clumps containing a ≥ 2×2 grid of horizontal and vertical rule segments inside the clump bbox.
 - **R86:** The borderless-table recognizer matches clumps whose rows share ≥ 2 aligned column starts, with tolerance proportional to column width.
+- **R135:** The borderless-table detector rejects candidate column pairs whose inter-clump gutter is narrower than ~2 × median glyph advance (a prose word-gap rather than a table-cell gutter).
+- **R136:** The borderless-table detector rejects a candidate group when any clump outside the group has chars inside the group's X-range at one of the group's aligned Y-rows (body prose split around inline font changes, not a table).
 - **R87:** The rotated-label recognizer matches a rotated clump of one or two lines adjacent to an axis-aligned clump, prepending the rotated text as the first line (or lines) of the adjacent block.
 - **R88:** The rotated-label recognizer preserves the adjacent block's kind (Table, Paragraph, etc.); it does not emit a separate Heading block.
 - **R89:** Rotated clumps of three or more lines are not labels and fall through to the Irregular recognizer.

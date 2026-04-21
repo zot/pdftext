@@ -1,9 +1,118 @@
 package analyze
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
+
+// Test_ClumpBridge_TJGaps — diagnostic: synthesize a run of chars
+// like the POST-2-DRAFT body line "Six weeks later, Opus 4.6"
+// (uniform 2.79pt advance, ~6.6pt origin-to-origin inter-word gaps,
+// no explicit space chars). Reports whether they form one clump or
+// many. Drives the fix for the false-tables regression.
+func Test_ClumpBridge_TJGaps(t *testing.T) {
+	fs := 9.9626
+	adv := 2.7895
+	mk := func(r rune, x float64) Character {
+		return Character{
+			Rune:     r,
+			FontSize: fs,
+			Origin:   Point{X: x, Y: 468},
+			BBox:     Rect{X: x, Y: 468, W: adv, H: fs},
+			Advance:  adv,
+		}
+	}
+	// Word boundaries mirror the real PDF: each glyph is placed at
+	// the previous origin + adv; spaces add an extra ~3.8pt slack.
+	words := []string{"Six", "weeks", "later", "Opus", "brought"}
+	x := 133.768
+	var chars []Character
+	for wi, w := range words {
+		if wi > 0 {
+			x += 3.79 // origin-to-origin inter-word gap ≈ 6.58 (adv + 3.79)
+		}
+		for _, r := range w {
+			chars = append(chars, mk(r, x))
+			x += adv
+		}
+	}
+	rowH := fs / 3
+	colW := adv / 2
+	grid := NewGrid(chars, rowH, colW)
+	clumps := FindClumps(grid, chars)
+	t.Logf("1-line synthetic: %d chars → %d clumps (rowH=%.2f colW=%.2f)",
+		len(chars), len(clumps), rowH, colW)
+	for i, cl := range clumps {
+		sample := ""
+		for _, idx := range cl.CharIdx {
+			sample += string(chars[idx].Rune)
+		}
+		t.Logf("  clump %d bbox=%+v chars=%q", i, cl.BBox, sample)
+	}
+}
+
+// Test_ClumpBridge_TwoLines — same synthesis but with two stacked
+// lines so 8-neighbour diagonal adjacency can potentially bridge
+// same-column gaps via the adjacent line.
+func Test_ClumpBridge_TwoLines(t *testing.T) {
+	fs := 9.9626
+	adv := 2.7895
+	mk := func(r rune, x, y float64) Character {
+		return Character{
+			Rune:     r,
+			FontSize: fs,
+			Origin:   Point{X: x, Y: y},
+			BBox:     Rect{X: x, Y: y, W: adv, H: fs},
+			Advance:  adv,
+		}
+	}
+	layWord := func(word string, x, y float64) (end float64, out []Character) {
+		for _, r := range word {
+			out = append(out, mk(r, x, y))
+			x += adv
+		}
+		return x, out
+	}
+	lineY1 := 468.0
+	lineY2 := 456.0
+	var chars []Character
+	// Line 1: "Six weeks later Opus brought"
+	x := 133.768
+	for _, w := range []string{"Six", "weeks", "later", "Opus", "brought"} {
+		var piece []Character
+		x, piece = layWord(w, x, lineY1)
+		chars = append(chars, piece...)
+		x += 3.79
+	}
+	// Line 2: same words, same starting x — same column structure
+	x = 133.768
+	for _, w := range []string{"documented", "in", "the", "first", "post"} {
+		var piece []Character
+		x, piece = layWord(w, x, lineY2)
+		chars = append(chars, piece...)
+		x += 3.79
+	}
+	rowH := fs / 3
+	colW := adv / 2
+	grid := NewGrid(chars, rowH, colW)
+	clumps := FindClumps(grid, chars)
+	clumps = MergeStacked(clumps, chars, rowH, colW)
+	t.Logf("2-line synthetic: %d chars → %d clumps (rowH=%.2f colW=%.2f)",
+		len(chars), len(clumps), rowH, colW)
+	for i, cl := range clumps {
+		sample := ""
+		for _, idx := range cl.CharIdx {
+			sample += string(chars[idx].Rune)
+		}
+		if len(sample) > 60 {
+			sample = sample[:60] + "…"
+		}
+		t.Logf("  clump %d bbox=(%.1f,%.1f)+(%.1f,%.1f) chars=%q",
+			i, cl.BBox.X, cl.BBox.Y, cl.BBox.W, cl.BBox.H, sample)
+	}
+	_ = fmt.Sprintf // avoid unused import if fmt isn't used
+}
 
 // Test_Analyze_SingleLine — one row of chars becomes one Paragraph.
 func Test_Analyze_SingleLine(t *testing.T) {

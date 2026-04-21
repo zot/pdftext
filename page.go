@@ -4,11 +4,11 @@ package pdftext
 import (
 	"fmt"
 
-	"pdftext/internal/analyze"
-	"pdftext/internal/cs"
-	"pdftext/internal/font"
-	"pdftext/internal/pagetree"
-	"pdftext/internal/parser"
+	"github.com/zot/pdftext/internal/analyze"
+	"github.com/zot/pdftext/internal/cs"
+	"github.com/zot/pdftext/internal/font"
+	"github.com/zot/pdftext/internal/pagetree"
+	"github.com/zot/pdftext/internal/parser"
 )
 
 // Page is one PDF page. Content-stream interpretation runs lazily on

@@ -2,21 +2,21 @@
 package font
 
 import (
-	"pdftext/internal/parser"
+	"github.com/zot/pdftext/internal/parser"
 )
 
 // Decoder translates PDF glyph codes to Unicode runes and reports
 // glyph advance in 1/1000 em. Handles Type 1, TrueType, Type 0 / CID
 // (Identity-H/V + predefined CMaps), and Type 3 widths-only fonts.
 type Decoder struct {
-	Name        parser.Name // /BaseFont
-	Subtype     parser.Name // Type1, TrueType, Type0, Type3
+	Name    parser.Name // /BaseFont
+	Subtype parser.Name // Type1, TrueType, Type0, Type3
 
 	encoding    encodingKind       // applies only to single-byte fonts
 	differences map[byte]rune      // /Encoding /Differences
 	widths      map[uint32]float64 // code → advance (1/1000 em)
 	defaultW    float64
-	toUnicode   *CMap              // /ToUnicode
+	toUnicode   *CMap // /ToUnicode
 
 	// Type 0 / CID additions. multiByte is true when the font's
 	// Encoding makes each glyph code a 2-byte value (Identity-H/V
@@ -233,8 +233,8 @@ func parseDifferences(diffs parser.Array) map[byte]rune {
 // parseCIDWidths decodes the /W array from a CIDFont. The array
 // has two interleaved forms:
 //
-//   cid [w1 w2 w3 ...]   // successive CIDs
-//   cid1 cid2 w          // CIDs in [cid1,cid2] all have width w
+//	cid [w1 w2 w3 ...]   // successive CIDs
+//	cid1 cid2 w          // CIDs in [cid1,cid2] all have width w
 func parseCIDWidths(arr parser.Array) map[uint32]float64 {
 	out := map[uint32]float64{}
 	i := 0

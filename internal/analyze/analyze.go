@@ -1494,10 +1494,12 @@ func splitLogicalRows(lines []row, columns []float64, colWidth float64) []logica
 // PDF y-axis points up, so "top" is highest Y. Blocks whose top
 // edges are within one row height of each other are considered on
 // the same reading row and sorted left-to-right.
+// R137: Blocks reach Page.Blocks() in reading order — top edge
+// descending (PDF top-to-bottom), left edge ascending within a
+// visual row. Tolerance is the shortest block height on the page
+// so a short heading sitting alongside a tall paragraph still
+// reads as part of the same row.
 func sortBlocksReadingOrder(blocks []Block) {
-	// Pick an epsilon from the smallest block height present so
-	// multi-column layouts at slightly-different top Y values still
-	// sort by X.
 	epsilon := 0.0
 	for _, b := range blocks {
 		if b.BBox.H > 0 && (epsilon == 0 || b.BBox.H < epsilon) {
@@ -1507,7 +1509,7 @@ func sortBlocksReadingOrder(blocks []Block) {
 	if epsilon == 0 {
 		epsilon = 1
 	}
-	sort.Slice(blocks, func(i, j int) bool {
+	sort.SliceStable(blocks, func(i, j int) bool {
 		topI := blocks[i].BBox.Y + blocks[i].BBox.H
 		topJ := blocks[j].BBox.Y + blocks[j].BBox.H
 		if absf(topI-topJ) > epsilon {

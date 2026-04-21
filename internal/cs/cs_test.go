@@ -3,8 +3,8 @@ package cs
 import (
 	"testing"
 
-	"pdftext/internal/font"
-	"pdftext/internal/parser"
+	"github.com/zot/pdftext/internal/font"
+	"github.com/zot/pdftext/internal/parser"
 )
 
 // Test_Matrix_Identity — Identity().Mul(m) == m.

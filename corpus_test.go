@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	"pdftext"
-	"pdftext/internal/analyze"
+	"github.com/zot/pdftext"
+	"github.com/zot/pdftext/internal/analyze"
 )
 
 // Test_OpenAndReadCoverLetter — end-to-end via Page.Chars on the
@@ -148,10 +148,10 @@ func Test_CJK_Brochure(t *testing.T) {
 		}
 	}
 	anchors := []string{
-		"加入以色列志工計畫",          // Chinese title
+		"加入以色列志工計畫",                   // Chinese title
 		"Volunteer in Israel Service", // English title
-		"何為VOIS",                     // section header
-		"十個外邦人",                   // organisation name
+		"何為VOIS",                      // section header
+		"十個外邦人",                       // organisation name
 	}
 	for _, a := range anchors {
 		if !strings.Contains(text.String(), a) {
@@ -179,8 +179,8 @@ func Test_CJK_Brochure(t *testing.T) {
 		t.Errorf("brochure: got %d List blocks, want ≥4", len(lists))
 	}
 	listAnchors := []string{
-		"年滿18歲",         // bullet list: who qualifies
-		"每週35小時",       // bullet list: volunteer tasks
+		"年滿18歲",      // bullet list: who qualifies
+		"每週35小時",     // bullet list: volunteer tasks
 		"6至12個月志工簽證", // bullet list: benefits
 		"寄送電子郵件",     // numbered list item 1
 	}
@@ -258,11 +258,11 @@ func Test_TablesFootnotes_Snippet(t *testing.T) {
 		t.Errorf("page count = %d, want 5", pageCount)
 	}
 	anchors := []string{
-		"Example of Play",            // heading
+		"Example of Play",              // heading
 		"Life in the Old West in 1885", // subheading
-		"Miniscule",                   // table row header
-		"Size Category",               // table column header
-		"Lovecraftian magic",          // footnote content
+		"Miniscule",                    // table row header
+		"Size Category",                // table column header
+		"Lovecraftian magic",           // footnote content
 	}
 	for _, a := range anchors {
 		if !strings.Contains(text.String(), a) {
@@ -329,8 +329,8 @@ func Test_TablesFootnotes_SpanningTables(t *testing.T) {
 	defer doc.Close()
 
 	type table struct {
-		page       int
-		mustHave   []string // substrings every table must contain
+		page        int
+		mustHave    []string // substrings every table must contain
 		mustNotHave []string // content from a different table — catches cross-table merges
 	}
 	// Each expected table identified by unique weapon/armor names.
@@ -405,9 +405,9 @@ func Test_TablesFootnotes_SpanningTables(t *testing.T) {
 	// Page 1 lists — Influences, Movement, Options should each
 	// produce a List block with their canonical first item.
 	listAnchors := []string{
-		"Engaged +0",     // Influences list
-		"Move:",          // Movement list
-		"Push / Pull:",   // Options list
+		"Engaged +0",   // Influences list
+		"Move:",        // Movement list
+		"Push / Pull:", // Options list
 	}
 	var page1Lists []pdftext.Block
 	for page := range doc.Pages() {

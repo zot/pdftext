@@ -5,7 +5,7 @@ import (
 	"os"
 	"testing"
 
-	"pdftext/internal/parser"
+	"github.com/zot/pdftext/internal/parser"
 )
 
 // Test_Walk_ResourcesIsIndirect — real-world PDFs (Google Docs

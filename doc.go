@@ -6,8 +6,8 @@ import (
 	"io"
 	"iter"
 
-	"pdftext/internal/parser"
-	"pdftext/internal/pagetree"
+	"github.com/zot/pdftext/internal/pagetree"
+	"github.com/zot/pdftext/internal/parser"
 )
 
 // ErrEncrypted is returned from Open when the PDF is encrypted.

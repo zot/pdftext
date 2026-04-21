@@ -1,7 +1,7 @@
 // CRC: crc-FontDecoder.md
 package font
 
-import "pdftext/internal/parser"
+import "github.com/zot/pdftext/internal/parser"
 
 // winAnsiToRune returns the Unicode rune for a WinAnsi byte code.
 // Covers ASCII plus the common Windows-1252-like code points in 0x80–0xFF.

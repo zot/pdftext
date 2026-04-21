@@ -6,6 +6,37 @@ import (
 	"testing"
 )
 
+// Test_BlocksReadingOrder_R137 — verifies sortBlocksReadingOrder
+// orders blocks top-to-bottom (by top edge) as major and
+// left-to-right (by left edge) as minor within a visual row.
+// Includes a side-by-side pair whose top edges differ by less than
+// the shortest block height — those must still sort left-first.
+func Test_BlocksReadingOrder_R137(t *testing.T) {
+	mk := func(label string, x, y, w, h float64) Block {
+		return Block{Text: label, BBox: Rect{X: x, Y: y, W: w, H: h}}
+	}
+	// All Y values are BBox.Y (PDF bottom-origin). Top edge = Y + H.
+	// Layout (top-to-bottom, left-to-right):
+	//   header (top=800)
+	//   left (top=720)      right (top=719)   ← 1pt top-edge delta, same visual row
+	//   footer (top=50)
+	blocks := []Block{
+		mk("footer", 100, 30, 200, 20), // top=50
+		mk("right", 300, 700, 150, 19), // top=719
+		mk("header", 100, 780, 400, 20), // top=800
+		mk("left", 100, 700, 150, 20),  // top=720
+	}
+	sortBlocksReadingOrder(blocks)
+	want := []string{"header", "left", "right", "footer"}
+	got := []string{blocks[0].Text, blocks[1].Text, blocks[2].Text, blocks[3].Text}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("position %d: got %q, want %q (full order: %v)",
+				i, got[i], want[i], got)
+		}
+	}
+}
+
 // Test_ClumpBridge_TJGaps — diagnostic: synthesize a run of chars
 // like the POST-2-DRAFT body line "Six weeks later, Opus 4.6"
 // (uniform 2.79pt advance, ~6.6pt origin-to-origin inter-word gaps,

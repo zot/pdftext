@@ -4,7 +4,7 @@ package pagetree
 import (
 	"fmt"
 
-	"pdftext/internal/parser"
+	"github.com/zot/pdftext/internal/parser"
 )
 
 // Resolver is the minimal parser surface needed for traversal.
@@ -16,9 +16,9 @@ type Resolver interface {
 // Page is one leaf of the PDF page tree, with resources already
 // inherited and /Contents left for the caller to resolve and decode.
 type Page struct {
-	Number    int          // 1-indexed
-	Dict      parser.Dict  // the leaf page dict itself
-	Resources parser.Dict  // effective (inherited) resources
+	Number    int         // 1-indexed
+	Dict      parser.Dict // the leaf page dict itself
+	Resources parser.Dict // effective (inherited) resources
 	MediaBox  [4]float64
 	CropBox   [4]float64
 	Rotate    int

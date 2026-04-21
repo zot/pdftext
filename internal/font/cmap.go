@@ -2,7 +2,7 @@
 package font
 
 import (
-	"pdftext/internal/parser"
+	"github.com/zot/pdftext/internal/parser"
 )
 
 // CMap is a minimal ToUnicode CMap lookup table. Supports the

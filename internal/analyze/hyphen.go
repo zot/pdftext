@@ -8,7 +8,7 @@ import (
 
 	"golang.org/x/text/unicode/norm"
 
-	"pdftext/internal/dict"
+	"github.com/zot/pdftext/internal/dict"
 )
 
 // tryHyphenJoin looks back at the tail of text and forward at the

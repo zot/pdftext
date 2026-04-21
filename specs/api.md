@@ -102,7 +102,11 @@ func (d *Doc) Pages() iter.Seq[*Page]
 // Number returns the 1-indexed page number.
 func (p *Page) Number() int
 
-// Blocks returns the analyzed layout blocks on this page.
+// Blocks returns the analyzed layout blocks on this page, in
+// reading order: top-to-bottom (major), left-to-right (minor).
+// Side-by-side blocks whose top edges differ by less than the
+// shortest block's height still sort by X, so multi-column
+// layouts read column-by-column within each visual row.
 func (p *Page) Blocks() []Block
 
 // Chars returns raw character placements (bypass the analyzer).

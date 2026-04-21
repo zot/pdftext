@@ -45,6 +45,7 @@
 - **R32:** `(*Page).Paths() []Path` returns drawn paths for callers implementing custom rule detection.
 - **R33:** `WithoutAnalyzer() Option` causes `Blocks()` to return nil while `Chars()` and `Paths()` remain populated.
 - **R134:** `WithAnalyzerDiagnostics(io.Writer) Option` routes per-page clump and table-group summaries from the layout analyzer to the supplied writer; off by default, does not affect returned Block structure.
+- **R137:** `(*Page).Blocks()` returns blocks in reading order — major key: top edge (`BBox.Y + BBox.H`) descending (top-to-bottom in PDF's bottom-origin coordinates); minor key: left edge (`BBox.X`) ascending (left-to-right). A tolerance proportional to the smallest block height keeps side-by-side blocks with slightly-different top edges grouped into the same visual row.
 - **R34:** `Open` returns a non-nil error for unrecoverable failures (unreadable source, encrypted PDF, structural failure beyond Tier 2).
 - **R35:** Partial parse errors do not fail `Open`; affected pages emit `Salvage` blocks with `Confidence < 1.0`.
 

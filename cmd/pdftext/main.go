@@ -19,8 +19,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"pdftext"
-	"pdftext/internal/analyze"
+	"github.com/zot/pdftext"
+	"github.com/zot/pdftext/internal/analyze"
 
 	"golang.org/x/text/unicode/norm"
 )

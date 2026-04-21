@@ -4,8 +4,8 @@ package cs
 import (
 	"math"
 
-	"pdftext/internal/font"
-	"pdftext/internal/parser"
+	"github.com/zot/pdftext/internal/font"
+	"github.com/zot/pdftext/internal/parser"
 )
 
 // Point and Rect mirror the public pdftext types to avoid import

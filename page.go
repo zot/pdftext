@@ -30,6 +30,15 @@ func (p *Page) Number() int {
 	return p.number
 }
 
+// CRC: crc-Page.md | R138
+// CropBox returns the page's visible area (CropBox, or MediaBox when
+// no CropBox is defined). Coordinates are in PDF user-space points
+// with origin at bottom-left.
+func (p *Page) CropBox() Rect {
+	cb := p.pt.CropBox
+	return Rect{X: cb[0], Y: cb[1], W: cb[2] - cb[0], H: cb[3] - cb[1]}
+}
+
 // Chars returns raw per-character placements for callers that bypass
 // the analyzer.
 func (p *Page) Chars() []Char {

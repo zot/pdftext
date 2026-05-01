@@ -1,5 +1,5 @@
 # Page
-**Requirements:** R29, R30, R31, R32, R33, R137
+**Requirements:** R29, R30, R31, R32, R33, R137, R138
 
 Public handle for one PDF page. Lazy — content-stream interpretation and layout analysis run on first access and cache the result.
 
@@ -11,6 +11,7 @@ Public handle for one PDF page. Lazy — content-stream interpretation and layou
 
 ## Does
 - Returns the 1-indexed page number
+- Returns the page's CropBox (or MediaBox fallback) as a Rect for callers that need page size
 - On first `Blocks()` call: runs ContentStream → Clipper → Analyzer, caches and returns
 - Returns raw `Chars()` for callers that bypass the analyzer
 - Returns drawn `Paths()` for callers implementing custom rule detection

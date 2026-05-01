@@ -40,6 +40,7 @@
 - **R27:** `(*Doc).Close() error` releases resources held by the document.
 - **R28:** `(*Doc).Pages() iter.Seq[*Page]` iterates pages in reading order.
 - **R29:** `(*Page).Number() int` returns the 1-indexed page number.
+- **R138:** `(*Page).CropBox() Rect` returns the page's visible area in PDF user-space points (origin bottom-left), falling back to MediaBox when no CropBox is defined. Callers derive page size as `(X+W, Y+H)`.
 - **R30:** `(*Page).Blocks() []Block` returns the analyzed layout blocks on the page.
 - **R31:** `(*Page).Chars() []Char` returns raw character placements for callers bypassing the analyzer.
 - **R32:** `(*Page).Paths() []Path` returns drawn paths for callers implementing custom rule detection.

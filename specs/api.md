@@ -102,6 +102,11 @@ func (d *Doc) Pages() iter.Seq[*Page]
 // Number returns the 1-indexed page number.
 func (p *Page) Number() int
 
+// CropBox returns the page's visible area in PDF user-space points
+// (origin bottom-left). Falls back to MediaBox when no CropBox is
+// defined. Callers compute page size as (X+W, Y+H).
+func (p *Page) CropBox() Rect
+
 // Blocks returns the analyzed layout blocks on this page, in
 // reading order: top-to-bottom (major), left-to-right (minor).
 // Side-by-side blocks whose top edges differ by less than the

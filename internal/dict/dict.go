@@ -2,9 +2,10 @@
 // hyphen-join heuristic: `char-\nacter` joins to `character` only
 // when the joined form is a real word.
 //
-// The wordlist is fetched from the eneko/data-repository mirror of
-// Unix `/usr/share/dict/words` and committed to the repo so builds
-// have no network dependency.
+// The wordlist is generated from aspell's master English dictionary
+// (`aspell -l en dump master`; see the go:generate directive below)
+// and committed to the repo so builds need no aspell, no `go generate`
+// step, and no network.
 package dict
 
 import (
